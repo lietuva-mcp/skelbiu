@@ -1,0 +1,72 @@
+import { UnreadableError } from '#errors/unreadable-error'
+import { withoutContacts } from '#site/contacts'
+import { plain, unescaped } from '#site/html'
+import type { Page } from '#site/reader'
+import { dayOf } from '#skelbiu/dates'
+import { listingId, parsedUrl } from '#skelbiu/site'
+
+/** Which site a listing is on: Skelbiu.lt's search also shows Autoplius.lt's cars, whose links lead there. */
+export type Home = 'Skelbiu.lt' | 'Autoplius.lt'
+
+/** One listing as the search shows it, in the site's own words. */
+export type Listing = {
+  id: string
+  url: string
+  title: string
+  /** The search's short facts, such as "2013 m., Benzinas, 258640 km"; "" where it shows none. */
+  details: string
+  price: string
+  place: string
+  updated: string
+  home: Home
+}
+
+/** A search page's first listings, and how many the whole search holds, or null where the page does not say. */
+export type Results = { listings: Listing[]; total: number | null }
+
+/** The search's own "nothing found": only it proves a search found nothing. */
+const EMPTY = 'id="notFoundAdsArea"'
+const TILE = /<a\s+href="([^"]*)"[^>]*?\bdata-item-id="(\d+)"[^>]*>(.*?)<\/a>/gs
+const TITLE = /<div class="title">(.*?)<\/div>/s
+const PRICE = /<div class="price-item">(?:<div class="price">([^<]*)<\/div>)?/
+const PLACE_AND_DAY = /<div class="second-line">([^<]*)<\/div>/
+const DETAIL = /<div class='param'>([^<]*)<\/div>/g
+const ON_AUTOPLIUS = '<div class="autoplius"'
+const TOTAL = /<div class="sticky-search-title">.*?<i>\((\d[\d\s]*)\)<\/i>/s
+
+/** The first limit listings of a search page, in the page's order; a page that is neither is unreadable. */
+export function readResults(page: Page, limit: number, read: Date): Results {
+  if (page.text.includes(EMPTY)) return { listings: [], total: 0 }
+  const listings: Listing[] = []
+  for (const [, href = '', id = '', tile = ''] of page.text.matchAll(TILE)) {
+    if (listings.length === limit) break
+    listings.push(listingFrom({ href: unescaped(href), id, tile }, page.at, read))
+  }
+  if (listings.length === 0) throw new UnreadableError()
+  const total = TOTAL.exec(page.text)?.[1]
+  return { listings, total: total === undefined ? null : Number(total.replace(/\s/g, '')) }
+}
+
+type Tile = { href: string; id: string; tile: string }
+
+/** One tile's listing; a tile missing a title, its place or its own page is an error, not a gap. */
+function listingFrom({ href, id, tile }: Tile, at: URL, read: Date): Listing {
+  const url = parsedUrl(href, at)
+  const title = withoutContacts(plain(TITLE.exec(tile)?.[1] ?? ''))
+  const placeAndDay = plain(PLACE_AND_DAY.exec(tile)?.[1] ?? '')
+  const comma = placeAndDay.lastIndexOf(', ')
+  if (url === null || url.origin !== at.origin || listingId(url.pathname) !== id) {
+    throw new UnreadableError()
+  }
+  if (title === '' || comma < 1) throw new UnreadableError()
+  return {
+    id,
+    url: `${url.origin}${url.pathname}`,
+    title,
+    details: [...tile.matchAll(DETAIL)].map((detail) => plain(detail[1] ?? '')).join(', '),
+    price: plain(PRICE.exec(tile)?.[1] ?? ''),
+    place: placeAndDay.slice(0, comma),
+    updated: dayOf(placeAndDay.slice(comma + 2), read),
+    home: tile.includes(ON_AUTOPLIUS) ? 'Autoplius.lt' : 'Skelbiu.lt',
+  }
+}

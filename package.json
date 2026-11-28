@@ -1,0 +1,63 @@
+{
+  "name": "@lietuva-mcp/skelbiu",
+  "version": "0.1.0",
+  "description": "Skelbiu.lt for Claude and any MCP client: search Lithuania's classifieds and read a listing, as an anonymous visitor, politely paced. Zero dependencies.",
+  "type": "module",
+  "imports": {
+    "#*": "./src/*.ts"
+  },
+  "license": "MIT",
+  "bin": {
+    "skelbiu-mcp": "dist/main.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "packageManager": "pnpm@11.6.0",
+  "scripts": {
+    "dev": "node src/main.ts",
+    "build": "tsc --noEmit && tsup",
+    "prepublishOnly": "npm run lint && npm test && npm run build",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test \"src/**/*.test.ts\"",
+    "format": "biome check --write",
+    "lint": "biome check"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.5.15",
+    "@types/node": "^24.0.0",
+    "tsup": "^8.4.0",
+    "typescript": "7.0.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lietuva-mcp/skelbiu.git"
+  },
+  "homepage": "https://github.com/lietuva-mcp/skelbiu",
+  "bugs": {
+    "url": "https://github.com/lietuva-mcp/skelbiu/issues"
+  },
+  "keywords": [
+    "skelbiu",
+    "classifieds",
+    "listings",
+    "lithuania",
+    "mcp",
+    "model-context-protocol",
+    "claude"
+  ],
+  "lietuva": {
+    "domain": "skelbiu.lt",
+    "title": "Skelbiu.lt",
+    "kind": "Classifieds",
+    "summary": "Search classifieds by words and price, and read a listing.",
+    "description": "Search Skelbiu.lt's classifieds by words and asking price, and read a listing: price, town, its details and description.",
+    "tags": [
+      "listings"
+    ],
+    "dataLicence": null
+  }
+}
