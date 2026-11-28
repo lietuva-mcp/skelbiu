@@ -1,15 +1,17 @@
 import { ArgumentError } from '#errors/argument-error'
 
-export const DEFAULT_LISTINGS = 10
-export const MAX_LISTINGS = 20
+/** Listings on one page of the site's search, and so the most one call answers. */
+export const PAGE_SIZE = 24
+export const MAX_PAGE = 100
 export const MAX_QUERY = 200
 
-/** A skelbiu_search call, believed: the words as asked, the search's path, its price bounds and the limit. */
+/** A skelbiu_search call, believed: the words as asked, the search page's path, its price bounds, page and limit. */
 export type Search = {
   words: string
   path: string
   minPrice: number | null
   maxPrice: number | null
+  page: number
   limit: number
 }
 
@@ -21,7 +23,8 @@ export function searchFrom(args: Record<string, unknown>): Search {
   const words = text('query', args.query).trim()
   const minPrice = whole('min_price', args.min_price)
   const maxPrice = whole('max_price', args.max_price)
-  const limit = whole('limit', args.limit) ?? DEFAULT_LISTINGS
+  const page = between('page', whole('page', args.page) ?? 1, MAX_PAGE)
+  const limit = between('limit', whole('limit', args.limit) ?? PAGE_SIZE, PAGE_SIZE)
   if (words === '' || [...words].length > MAX_QUERY) {
     throw new ArgumentError(`query must be 1 to ${MAX_QUERY} characters`)
   }
@@ -37,10 +40,8 @@ export function searchFrom(args: Record<string, unknown>): Search {
   if (minPrice !== null && maxPrice !== null && minPrice > maxPrice) {
     throw new ArgumentError('min_price must not exceed max_price')
   }
-  if (limit < 1 || limit > MAX_LISTINGS) {
-    throw new ArgumentError(`limit must be 1 to ${MAX_LISTINGS}`)
-  }
-  return { words, path: `/paieska/${slug}/`, minPrice, maxPrice, limit }
+  const path = page === 1 ? `/paieska/${slug}/` : `/paieska/${slug}/${page}`
+  return { words, path, minPrice, maxPrice, page, limit }
 }
 
 /** The search page's address: its path, and the price bounds by the names the site's own filter sends. */
@@ -62,6 +63,12 @@ export function slugOf(words: string): string {
     .replace(/\p{M}/gu, '')
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
+}
+
+/** A whole-number argument held to 1 to most, as the tool lists it. */
+function between(name: string, value: number, most: number): number {
+  if (value < 1 || value > most) throw new ArgumentError(`${name} must be 1 to ${most}`)
+  return value
 }
 
 /** An argument that is not the type the tool lists: said as the call's shape being wrong. */

@@ -21,8 +21,11 @@ export type Listing = {
   home: Home
 }
 
-/** A search page's first listings, and how many the whole search holds, or null where the page does not say. */
-export type Results = { listings: Listing[]; total: number | null }
+/**
+ * A search page's first listings, how many the whole search holds (null where the page does not say), and whether a
+ * page follows it.
+ */
+export type Results = { listings: Listing[]; total: number | null; more: boolean }
 
 /** The search's own "nothing found": only it proves a search found nothing. */
 const EMPTY = 'id="notFoundAdsArea"'
@@ -33,18 +36,24 @@ const PLACE_AND_DAY = /<div class="second-line">([^<]*)<\/div>/
 const DETAIL = /<div class='param'>([^<]*)<\/div>/g
 const ON_AUTOPLIUS = '<div class="autoplius"'
 const TOTAL = /<div class="sticky-search-title">.*?<i>\((\d[\d\s]*)\)<\/i>/s
+const NEXT = '<link rel="next"'
 
 /** The first limit listings of a search page, in the page's order; a page that is neither is unreadable. */
 export function readResults(page: Page, limit: number, read: Date): Results {
-  if (page.text.includes(EMPTY)) return { listings: [], total: 0 }
+  if (page.text.includes(EMPTY)) return { listings: [], total: 0, more: false }
   const listings: Listing[] = []
   for (const [, href = '', id = '', tile = ''] of page.text.matchAll(TILE)) {
     if (listings.length === limit) break
     listings.push(listingFrom({ href: unescaped(href), id, tile }, page.at, read))
   }
   if (listings.length === 0) throw new UnreadableError()
-  const total = TOTAL.exec(page.text)?.[1]
-  return { listings, total: total === undefined ? null : Number(total.replace(/\s/g, '')) }
+  return { listings, total: totalOf(page.text), more: page.text.includes(NEXT) }
+}
+
+/** How many listings the whole search holds, as the page says, or null where it does not. */
+export function totalOf(text: string): number | null {
+  const total = TOTAL.exec(text)?.[1]
+  return total === undefined ? null : Number(total.replace(/\s/g, ''))
 }
 
 type Tile = { href: string; id: string; tile: string }

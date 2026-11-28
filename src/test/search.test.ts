@@ -17,7 +17,7 @@ test("a search answers the page's listings in order, each with its details, pric
   assert.equal(
     withoutDate(answer.text),
     [
-      '## Skelbiu.lt: "Volkswagen Golf", 2000 to 5000 €, 5 of 304',
+      '## Skelbiu.lt: "Volkswagen Golf", 2000 to 5000 €, page 1, 5 of 304',
       '',
       '| ID | Title | Details | Price | Place | Updated | Site | Link |',
       '| --- | --- | --- | --- | --- | --- | --- | --- |',
@@ -28,6 +28,8 @@ test("a search answers the page's listings in order, each with its details, pric
       `| 85946828 | Elektromobilių Baterijų Remontas – Evfix | — | — | Vilnius | 2026-11-27 | Skelbiu.lt | ${page('elektromobiliu-bateriju-remontas-evfix-85946828.html')} |`,
       '',
       "A listing on Autoplius.lt is Autoplius's own, shown in Skelbiu.lt's search: its link leads there.",
+      '',
+      'More on page 2.',
       '',
       '_Source: Skelbiu.lt, public pages, read DATE._',
     ].join('\n'),
@@ -66,7 +68,7 @@ test('limit cuts the list at its first listings', async () => {
     tableRows(answer.text).map((row) => row[0]),
     ['88246900', '88488554'],
   )
-  assert.match(answer.text, /^## Skelbiu\.lt: "volkswagen golf", 2 of 304$/m)
+  assert.match(answer.text, /^## Skelbiu\.lt: "volkswagen golf", page 1, 2 of 304$/m)
   assert.doesNotMatch(answer.text, /Autoplius/)
 })
 
@@ -79,7 +81,11 @@ test('bad arguments are refused before the site is asked', async () => {
     { query: '!!! „“' },
     { query: 'a'.repeat(201) },
     { query: 'golf', limit: 0 },
-    { query: 'golf', limit: 21 },
+    { query: 'golf', limit: 25 },
+    { query: 'golf', page: 0 },
+    { query: 'golf', page: 101 },
+    { query: 'golf', page: 1.5 },
+    { query: 'golf', page: '2' },
     { query: 'golf', limit: 2.5 },
     { query: 'golf', limit: '2' },
     { query: 'golf', min_price: -1 },
@@ -126,5 +132,57 @@ test('a phone number or e-mail address in a title is removed, and the other numb
   assert.equal(
     tableRows(answer.text)[0]?.[1],
     'Dviratis 2019 m., 4500 km: skambinti [phone removed], [phone removed], [email removed]',
+  )
+})
+
+test('a later page is its own page of the search, with the same bounds, and the last says no more', async () => {
+  const { client, site } = await world()
+  const answer = await client.call('skelbiu_search', {
+    query: 'volkswagen golf',
+    min_price: 2000,
+    max_price: 5000,
+    page: 2,
+  })
+  assert.equal(answer.isError, false, answer.text)
+  assert.match(
+    answer.text,
+    /^## Skelbiu\.lt: "volkswagen golf", 2000 to 5000 €, page 2, 5 of 304$/m,
+  )
+  assert.equal(tableRows(answer.text).length, 5)
+  assert.doesNotMatch(answer.text, /More on page/)
+  assert.equal(
+    `${site.seen[0]?.pathname}${site.seen[0]?.search}`,
+    '/paieska/volkswagen-golf/2?cost_min=2000&cost_max=5000',
+  )
+})
+
+test('a whole page of 24 is answered by default', async () => {
+  const { client } = await world()
+  const listed = await client.request('tools/list', {})
+  const tools = (
+    listed.result as {
+      tools: {
+        name: string
+        inputSchema: { properties: Record<string, { maximum: number; description: string }> }
+      }[]
+    }
+  ).tools
+  const limit = tools.find((tool) => tool.name === 'skelbiu_search')?.inputSchema.properties.limit
+  assert.equal(limit?.maximum, 24)
+  assert.match(limit?.description ?? '', /24 when left out/)
+})
+
+test('a page past the last is one sentence saying so, never the first page in its place', async () => {
+  const { client, site } = await world()
+  const answer = await client.call('skelbiu_search', { query: 'volkswagen golf', page: 9 })
+  assert.equal(answer.isError, false, answer.text)
+  assert.equal(
+    withoutDate(answer.text),
+    'Page 9 of "volkswagen golf" on Skelbiu.lt is past its last: 304 listings in all, 24 a page.\n\n' +
+      '_Source: Skelbiu.lt, public pages, read DATE._',
+  )
+  assert.deepEqual(
+    site.seen.map((url) => url.pathname),
+    ['/paieska/volkswagen-golf/9', '/paieska/volkswagen-golf/1'],
   )
 })

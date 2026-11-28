@@ -1,5 +1,5 @@
 import { fields, heading, link, MISSING, quoted, sourceLine, table } from '#site/markdown'
-import type { Search } from '#skelbiu/args'
+import { PAGE_SIZE, type Search } from '#skelbiu/args'
 import type { Item } from '#skelbiu/item'
 import type { Results } from '#skelbiu/results'
 
@@ -10,13 +10,14 @@ const ELSEWHERE =
 
 /** A search's answer: a heading naming the search, a row per listing, and the source; nothing found is a sentence. */
 export function searchMarkdown(search: Search, results: Results, read: Date): string {
-  const { listings, total } = results
+  const { listings, total, more } = results
   const source = sourceLine(SOURCE, read)
   if (listings.length === 0) {
     const nothing = [`No listings for "${search.words}" on ${SITE}`, ...prices(search)].join(', ')
     return [`${nothing}.`, source].join('\n\n')
   }
   const count = total === null ? `${listings.length}` : `${listings.length} of ${total}`
+  const next = more ? [`More on page ${search.page + 1}.`] : []
   const rows = listings.map((listing) => [
     listing.id,
     listing.title,
@@ -29,11 +30,21 @@ export function searchMarkdown(search: Search, results: Results, read: Date): st
   ])
   const elsewhere = listings.some((listing) => listing.home !== SITE) ? [ELSEWHERE] : []
   return [
-    heading(`${SITE}: ${[`"${search.words}"`, ...prices(search), count].join(', ')}`),
+    heading(
+      `${SITE}: ${[`"${search.words}"`, ...prices(search), `page ${search.page}`, count].join(', ')}`,
+    ),
     table(['ID', 'Title', 'Details', 'Price', 'Place', 'Updated', 'Site', 'Link'], rows),
     ...elsewhere,
+    ...next,
     source,
   ].join('\n\n')
+}
+
+/** A page past the search's last, which the site answers with its first: a sentence, never that page's listings. */
+export function pastLastMarkdown(search: Search, total: number | null, read: Date): string {
+  const all = total === null ? '' : `: ${total} listings in all, ${PAGE_SIZE} a page`
+  const past = `Page ${search.page} of "${search.words}" on ${SITE} is past its last${all}.`
+  return [past, sourceLine(SOURCE, read)].join('\n\n')
 }
 
 /** A listing's answer: its values as label lines, its details as a table, the seller's text quoted, and the source. */

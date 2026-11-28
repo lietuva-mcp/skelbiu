@@ -73,6 +73,16 @@ const SEARCHES: Record<string, Answer> = {
   loop: (response) => redirect(response, '/paieska/loop/'),
 }
 
+/** How the fake site answers a search's later page, by its words and number. */
+const PAGES: Record<string, Answer> = {
+  // The last page: no rel="next" past it.
+  'volkswagen-golf/2': (response) =>
+    html(response, SEARCH_PAGE.replace(/<link rel="next"[^>]*>/, '')),
+  // Past the last, the site sends the search back to its first page.
+  'volkswagen-golf/9': (response) => redirect(response, '/paieska/volkswagen-golf/1?cost_min=2000'),
+  'volkswagen-golf/1': (response) => html(response, SEARCH_PAGE),
+}
+
 /** How the fake site answers a listing's page, by its id. */
 const LISTINGS: Record<string, Answer> = {
   '88246900': (response) => html(response, CAR_PAGE),
@@ -84,7 +94,7 @@ const LISTINGS: Record<string, Answer> = {
   '5': (response) => html(response, BARE_PAGE),
 }
 
-const SEARCH_PATH = /^\/paieska\/([^/]+)\/$/
+const SEARCH_PATH = /^\/paieska\/([^/]+)\/(\d*)$/
 const LISTING_PATH = /^\/skelbimai\/(?:[^/]+-)?(\d+)\.html$/
 
 const worlds: World[] = []
@@ -104,14 +114,15 @@ export async function world(env: Record<string, string> = {}): Promise<World> {
   const asked = latch()
   const dropped = latch()
   const site = await FakeSite.start((_request, response, url) => {
-    const words = SEARCH_PATH.exec(url.pathname)?.[1]
+    const [, words, number = ''] = SEARCH_PATH.exec(url.pathname) ?? []
     if (words === 'slow') {
       // Never answered: the request stays open until the server drops it.
       response.on('close', dropped.open)
       return asked.open()
     }
     const id = LISTING_PATH.exec(url.pathname)?.[1]
-    const answer = words === undefined ? LISTINGS[id ?? ''] : SEARCHES[words]
+    const searched = number === '' ? SEARCHES[words ?? ''] : PAGES[`${words}/${number}`]
+    const answer = words === undefined ? LISTINGS[id ?? ''] : searched
     if (answer === undefined) return html(response, '', 404)
     return answer(response, { elsewhere: elsewhere.origin })
   })
