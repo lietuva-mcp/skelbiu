@@ -1,7 +1,7 @@
 import { fields, heading, link, MISSING, quoted, sourceLine, table } from '#site/markdown'
 import { PAGE_SIZE, type Search } from '#skelbiu/args'
 import type { Item } from '#skelbiu/item'
-import type { Results } from '#skelbiu/results'
+import type { Shown } from '#skelbiu/results'
 
 const SITE = 'Skelbiu.lt'
 const SOURCE = `${SITE}, public pages`
@@ -9,15 +9,20 @@ const ELSEWHERE =
   "A listing on Autoplius.lt is Autoplius's own, shown in Skelbiu.lt's search: its link leads there."
 
 /** A search's answer: a heading naming the search, a row per listing, and the source; nothing found is a sentence. */
-export function searchMarkdown(search: Search, results: Results, read: Date): string {
-  const { listings, total, more } = results
+export function searchMarkdown(search: Search, results: Shown, read: Date): string {
+  const { listings, total, more, leftOut } = results
   const source = sourceLine(SOURCE, read)
+  const next = more ? [`More on page ${search.page + 1}.`] : []
+  if (listings.length === 0 && leftOut > 0) {
+    const all = `Every listing on page ${search.page} of "${search.words}" on ${SITE} is promoted, and all ${leftOut} were left out.`
+    return [[all, ...next].join(' '), source].join('\n\n')
+  }
   if (listings.length === 0) {
     const nothing = [`No listings for "${search.words}" on ${SITE}`, ...prices(search)].join(', ')
     return [`${nothing}.`, source].join('\n\n')
   }
   const count = total === null ? `${listings.length}` : `${listings.length} of ${total}`
-  const next = more ? [`More on page ${search.page + 1}.`] : []
+  const without = search.withoutPromoted ? ['without promoted'] : []
   const rows = listings.map((listing) => [
     listing.id,
     listing.title,
@@ -25,19 +30,43 @@ export function searchMarkdown(search: Search, results: Results, read: Date): st
     listing.price,
     listing.place,
     listing.updated,
+    listing.promoted ? 'yes' : 'no',
     listing.home,
     link(listing.url),
   ])
   const elsewhere = listings.some((listing) => listing.home !== SITE) ? [ELSEWHERE] : []
+  const asked = [`"${search.words}"`, ...prices(search), ...without, `page ${search.page}`, count]
   return [
-    heading(
-      `${SITE}: ${[`"${search.words}"`, ...prices(search), `page ${search.page}`, count].join(', ')}`,
+    heading(`${SITE}: ${asked.join(', ')}`),
+    table(
+      ['ID', 'Title', 'Details', 'Price', 'Place', 'Updated', 'Promoted', 'Site', 'Link'],
+      rows,
     ),
-    table(['ID', 'Title', 'Details', 'Price', 'Place', 'Updated', 'Site', 'Link'], rows),
+    ...promotedNote(search, results),
     ...elsewhere,
     ...next,
     source,
   ].join('\n\n')
+}
+
+/** What the answer says of promoted listings: how many it shows, or how many it left out; nothing where none. */
+function promotedNote(search: Search, results: Shown): string[] {
+  if (search.withoutPromoted) {
+    const { leftOut } = results
+    if (leftOut === 0) return []
+    return [
+      leftOut === 1
+        ? '1 promoted listing on this page was left out.'
+        : `${leftOut} promoted listings on this page were left out.`,
+    ]
+  }
+  const promoted = results.listings.filter((listing) => listing.promoted).length
+  if (promoted === 0) return []
+  const verb = promoted === 1 ? 'is' : 'are'
+  return [
+    `${promoted} of these ${verb} promoted: their sellers paid to show them first, which says nothing of how well ` +
+      'they match.',
+  ]
 }
 
 /** A page past the search's last, which the site answers with its first: a sentence, never that page's listings. */

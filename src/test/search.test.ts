@@ -17,15 +17,18 @@ test("a search answers the page's listings in order, each with its details, pric
   assert.equal(
     withoutDate(answer.text),
     [
-      '## Skelbiu.lt: "Volkswagen Golf", 2000 to 5000 €, page 1, 5 of 304',
+      '## Skelbiu.lt: "Volkswagen Golf", 2000 to 5000 €, page 1, 6 of 304',
       '',
-      '| ID | Title | Details | Price | Place | Updated | Site | Link |',
-      '| --- | --- | --- | --- | --- | --- | --- | --- |',
-      `| 88246900 | Parduodamas Golf automobilis | 2013 m., Benzinas, 2.5, Automatinė, 258640 km | 4 950 € | Vilnius | 2026-11-15 | Skelbiu.lt | ${page('parduodamas-golf-automobilis-88246900.html')} |`,
-      `| 88488554 | Golf | 2009 m., Dyzelinas, 2.0, Mechaninė, 260000 km | 3 500 € | Kaunas | 2026-11-27 | Skelbiu.lt | ${page('golf-88488554.html')} |`,
-      `| 84672701 | VW golf7 | 2013 m., Benzinas, 1.2, Mechaninė, 153000 km | 4 400 € | Kaunas | 2026-11-27 | Skelbiu.lt | ${page('vw-golf7-84672701.html')} |`,
-      `| 88165132 | Volkswagen Golf, 1.6 l., hečbekas | 2009 m., Dyzelinas, 1.6, Mechaninė, 400000 km | 2 100 € | Vilkaviškio r. | 2026-11-28 | Autoplius.lt | ${page('tvarkingas-automobilis-ekonomiskas-mazos-kuro-sanaudos-nera-88165132.html')} |`,
-      `| 85946828 | Elektromobilių Baterijų Remontas – Evfix | — | — | Vilnius | 2026-11-27 | Skelbiu.lt | ${page('elektromobiliu-bateriju-remontas-evfix-85946828.html')} |`,
+      '| ID | Title | Details | Price | Place | Updated | Promoted | Site | Link |',
+      '| --- | --- | --- | --- | --- | --- | --- | --- | --- |',
+      `| 88246900 | Parduodamas Golf automobilis | 2013 m., Benzinas, 2.5, Automatinė, 258640 km | 4 950 € | Vilnius | 2026-11-15 | yes | Skelbiu.lt | ${page('parduodamas-golf-automobilis-88246900.html')} |`,
+      `| 88488554 | Golf | 2009 m., Dyzelinas, 2.0, Mechaninė, 260000 km | 3 500 € | Kaunas | 2026-11-27 | yes | Skelbiu.lt | ${page('golf-88488554.html')} |`,
+      `| 84672701 | VW golf7 | 2013 m., Benzinas, 1.2, Mechaninė, 153000 km | 4 400 € | Kaunas | 2026-11-27 | yes | Skelbiu.lt | ${page('vw-golf7-84672701.html')} |`,
+      `| 88108874 | Volkswagen Golf | 2006 m., Dyzelinas, 2.0, Mechaninė, 300000 km | 2 350 € | Klaipėda | 2026-11-08 | no | Skelbiu.lt | ${page('volkswagen-golf-88108874.html')} |`,
+      `| 88165132 | Volkswagen Golf, 1.6 l., hečbekas | 2009 m., Dyzelinas, 1.6, Mechaninė, 400000 km | 2 100 € | Vilkaviškio r. | 2026-11-28 | yes | Autoplius.lt | ${page('tvarkingas-automobilis-ekonomiskas-mazos-kuro-sanaudos-nera-88165132.html')} |`,
+      `| 85946828 | Elektromobilių Baterijų Remontas – Evfix | — | — | Vilnius | 2026-11-27 | yes | Skelbiu.lt | ${page('elektromobiliu-bateriju-remontas-evfix-85946828.html')} |`,
+      '',
+      '5 of these are promoted: their sellers paid to show them first, which says nothing of how well they match.',
       '',
       "A listing on Autoplius.lt is Autoplius's own, shown in Skelbiu.lt's search: its link leads there.",
       '',
@@ -86,6 +89,7 @@ test('bad arguments are refused before the site is asked', async () => {
     { query: 'golf', page: 101 },
     { query: 'golf', page: 1.5 },
     { query: 'golf', page: '2' },
+    { query: 'golf', without_promoted: 'yes' },
     { query: 'golf', limit: 2.5 },
     { query: 'golf', limit: '2' },
     { query: 'golf', min_price: -1 },
@@ -146,9 +150,9 @@ test('a later page is its own page of the search, with the same bounds, and the 
   assert.equal(answer.isError, false, answer.text)
   assert.match(
     answer.text,
-    /^## Skelbiu\.lt: "volkswagen golf", 2000 to 5000 €, page 2, 5 of 304$/m,
+    /^## Skelbiu\.lt: "volkswagen golf", 2000 to 5000 €, page 2, 6 of 304$/m,
   )
-  assert.equal(tableRows(answer.text).length, 5)
+  assert.equal(tableRows(answer.text).length, 6)
   assert.doesNotMatch(answer.text, /More on page/)
   assert.equal(
     `${site.seen[0]?.pathname}${site.seen[0]?.search}`,
@@ -184,5 +188,52 @@ test('a page past the last is one sentence saying so, never the first page in it
   assert.deepEqual(
     site.seen.map((url) => url.pathname),
     ['/paieska/volkswagen-golf/9', '/paieska/volkswagen-golf/1'],
+  )
+})
+
+test('without_promoted leaves out what sellers paid to show first, and says how many', async () => {
+  const { client, site } = await world()
+  const answer = await client.call('skelbiu_search', {
+    query: 'volkswagen golf',
+    without_promoted: true,
+  })
+  assert.equal(answer.isError, false, answer.text)
+  assert.match(
+    answer.text,
+    /^## Skelbiu\.lt: "volkswagen golf", without promoted, page 1, 1 of 304$/m,
+  )
+  assert.deepEqual(
+    tableRows(answer.text).map((row) => row[0]),
+    ['88108874'],
+  )
+  assert.match(answer.text, /\n5 promoted listings on this page were left out\.\n/)
+  assert.match(answer.text, /\nMore on page 2\.\n/)
+  assert.equal(site.seen.length, 1)
+})
+
+test('a page of promoted listings alone, left out, says so and points to the next page', async () => {
+  const { client } = await world()
+  const answer = await client.call('skelbiu_search', { query: 'promoted', without_promoted: true })
+  assert.equal(answer.isError, false, answer.text)
+  assert.equal(
+    withoutDate(answer.text),
+    [
+      'Every listing on page 1 of "promoted" on Skelbiu.lt is promoted, and all 5 were left out. More on page 2.',
+      '',
+      '_Source: Skelbiu.lt, public pages, read DATE._',
+    ].join('\n'),
+  )
+})
+
+test('limit counts the listings answered, after the promoted ones are left out', async () => {
+  const { client } = await world()
+  const answer = await client.call('skelbiu_search', {
+    query: 'volkswagen golf',
+    without_promoted: true,
+    limit: 1,
+  })
+  assert.deepEqual(
+    tableRows(answer.text).map((row) => row[0]),
+    ['88108874'],
   )
 })

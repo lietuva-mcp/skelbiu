@@ -13,7 +13,7 @@ Zero dependencies: Node's own `fetch`, and nothing else.
 
 | Tool | What it answers |
 | --- | --- |
-| `skelbiu_search` | Listings on Skelbiu.lt that match words: a page of up to 24 at a time, `page` reading the next, in the site's own order, each with its title, the short details the search shows (for a car: year, fuel, engine, gearbox, mileage), its asking price, its place, the day it was last updated, the site it is on and its page. Filters by asking price in euros. |
+| `skelbiu_search` | Listings on Skelbiu.lt that match words: a page of up to 24 at a time, `page` reading the next, in the site's own order, each with its title, the short details the search shows (for a car: year, fuel, engine, gearbox, mileage), its asking price, its place, the day it was last updated, whether its seller paid to promote it, the site it is on and its page. Filters by asking price in euros, and leaves promoted listings out on request. |
 | `skelbiu_item` | One listing, by its link: title, asking price, place, the day it was last updated, every detail the listing gives in Lithuanian and the seller's description. |
 
 What it does not do: log in, message sellers, read a seller's name or phone, filter by category or town, reorder the

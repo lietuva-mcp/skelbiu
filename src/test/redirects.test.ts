@@ -11,7 +11,7 @@ test('a redirect on the origin is followed, in its own turn', async () => {
   const started = performance.now()
   const answer = await client.call('skelbiu_search', { query: 'moved' })
   assert.equal(answer.isError, false, answer.text)
-  assert.equal(tableRows(answer.text).length, 5)
+  assert.equal(tableRows(answer.text).length, 6)
   assert.equal(site.seen.length, 2)
   assert.ok(performance.now() - started >= PACE_MS - 5, 'the redirect was not paced')
 })

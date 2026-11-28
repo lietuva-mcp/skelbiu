@@ -22,6 +22,12 @@ export const BARE_PAGE = CAR_PAGE.replace('ID: 88246900', 'ID: 5')
   .replace(/<div class="details-container.*?(?=<div class="item-description)/s, '')
   .replace(/<div class="item-description.*?<\/div>\s*<\/div>/s, '')
 
+/** The search page with its one listing nobody paid to show first taken out. */
+export const PROMOTED_ONLY_PAGE = SEARCH_PAGE.replace(
+  /<a href="\/skelbimai\/volkswagen-golf-88108874\.html".*?<\/a>/s,
+  '',
+)
+
 /** A search page whose first listing's title is text, its other listings as they are. */
 export function searchWithTitle(title: string): string {
   return SEARCH_PAGE.replace(

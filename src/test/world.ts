@@ -10,6 +10,7 @@ import {
   CHANGED_PAGE,
   EMPTY_PAGE,
   GOODS_PAGE,
+  PROMOTED_ONLY_PAGE,
   SEARCH_PAGE,
   searchWithLink,
   searchWithTitle,
@@ -47,6 +48,7 @@ type Answer = (response: ServerResponse, origins: { elsewhere: string }) => void
 /** How the fake site answers its search, by the search page's words. */
 const SEARCHES: Record<string, Answer> = {
   'volkswagen-golf': (response) => html(response, SEARCH_PAGE),
+  promoted: (response) => html(response, PROMOTED_ONLY_PAGE),
   nothing: (response) => html(response, EMPTY_PAGE),
   changed: (response) => html(response, CHANGED_PAGE),
   untitled: (response) => html(response, searchWithTitle(' <em></em> ')),

@@ -13,6 +13,7 @@ export type Search = {
   maxPrice: number | null
   page: number
   limit: number
+  withoutPromoted: boolean
 }
 
 /**
@@ -25,6 +26,7 @@ export function searchFrom(args: Record<string, unknown>): Search {
   const maxPrice = whole('max_price', args.max_price)
   const page = between('page', whole('page', args.page) ?? 1, MAX_PAGE)
   const limit = between('limit', whole('limit', args.limit) ?? PAGE_SIZE, PAGE_SIZE)
+  const withoutPromoted = yes('without_promoted', args.without_promoted)
   if (words === '' || [...words].length > MAX_QUERY) {
     throw new ArgumentError(`query must be 1 to ${MAX_QUERY} characters`)
   }
@@ -41,7 +43,7 @@ export function searchFrom(args: Record<string, unknown>): Search {
     throw new ArgumentError('min_price must not exceed max_price')
   }
   const path = page === 1 ? `/paieska/${slug}/` : `/paieska/${slug}/${page}`
-  return { words, path, minPrice, maxPrice, page, limit }
+  return { words, path, minPrice, maxPrice, page, limit, withoutPromoted }
 }
 
 /** The search page's address: its path, and the price bounds by the names the site's own filter sends. */
@@ -80,6 +82,13 @@ function misshapen(problem: string): ArgumentError {
 function text(name: string, value: unknown): string {
   if (value === undefined || value === null) return ''
   if (typeof value !== 'string') throw misshapen(`${name} must be a string`)
+  return value
+}
+
+/** A boolean argument, false where it is left out. */
+function yes(name: string, value: unknown): boolean {
+  if (value === undefined || value === null) return false
+  if (typeof value !== 'boolean') throw misshapen(`${name} must be true or false`)
   return value
 }
 

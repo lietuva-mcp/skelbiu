@@ -18,6 +18,8 @@ export type Listing = {
   price: string
   place: string
   updated: string
+  /** Its seller paid to show it first: the site's star, which says nothing of how well it matches. */
+  promoted: boolean
   home: Home
 }
 
@@ -27,6 +29,9 @@ export type Listing = {
  */
 export type Results = { listings: Listing[]; total: number | null; more: boolean }
 
+/** The listings one call answers, and how many promoted ones of the page it left out. */
+export type Shown = Results & { leftOut: number }
+
 /** The search's own "nothing found": only it proves a search found nothing. */
 const EMPTY = 'id="notFoundAdsArea"'
 const TILE = /<a\s+href="([^"]*)"[^>]*?\bdata-item-id="(\d+)"[^>]*>(.*?)<\/a>/gs
@@ -35,19 +40,31 @@ const PRICE = /<div class="price-item">(?:<div class="price">([^<]*)<\/div>)?/
 const PLACE_AND_DAY = /<div class="second-line">([^<]*)<\/div>/
 const DETAIL = /<div class='param'>([^<]*)<\/div>/g
 const ON_AUTOPLIUS = '<div class="autoplius"'
+const STAR = '<div class="star">'
 const TOTAL = /<div class="sticky-search-title">.*?<i>\((\d[\d\s]*)\)<\/i>/s
 const NEXT = '<link rel="next"'
 
-/** The first limit listings of a search page, in the page's order; a page that is neither is unreadable. */
-export function readResults(page: Page, limit: number, read: Date): Results {
+/** A search page's listings, in the page's order; a page that is neither listings nor nothing found is unreadable. */
+export function readResults(page: Page, read: Date): Results {
   if (page.text.includes(EMPTY)) return { listings: [], total: 0, more: false }
   const listings: Listing[] = []
   for (const [, href = '', id = '', tile = ''] of page.text.matchAll(TILE)) {
-    if (listings.length === limit) break
     listings.push(listingFrom({ href: unescaped(href), id, tile }, page.at, read))
   }
   if (listings.length === 0) throw new UnreadableError()
   return { listings, total: totalOf(page.text), more: page.text.includes(NEXT) }
+}
+
+/** The page's listings a call answers: the promoted ones left out where it asked, then cut at its limit. */
+export function shown(results: Results, asked: { withoutPromoted: boolean; limit: number }): Shown {
+  const kept = asked.withoutPromoted
+    ? results.listings.filter((listing) => !listing.promoted)
+    : results.listings
+  return {
+    ...results,
+    listings: kept.slice(0, asked.limit),
+    leftOut: results.listings.length - kept.length,
+  }
 }
 
 /** How many listings the whole search holds, as the page says, or null where it does not. */
@@ -76,6 +93,7 @@ function listingFrom({ href, id, tile }: Tile, at: URL, read: Date): Listing {
     price: plain(PRICE.exec(tile)?.[1] ?? ''),
     place: placeAndDay.slice(0, comma),
     updated: dayOf(placeAndDay.slice(comma + 2), read),
+    promoted: tile.includes(STAR),
     home: tile.includes(ON_AUTOPLIUS) ? 'Autoplius.lt' : 'Skelbiu.lt',
   }
 }
