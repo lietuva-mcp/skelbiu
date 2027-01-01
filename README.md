@@ -7,6 +7,8 @@ listing say about its condition?", and it reads Lithuania's classifieds the way 
 
 Zero dependencies: Node's own `fetch`, and nothing else.
 
+**Lietuviškai:** Skelbiu.lt skelbimų paieška pagal žodžius ir prašomą kainą bei vieno skelbimo duomenys: kaina, miestas, savybės ir aprašymas. Kaip įsidiegti: [lietuva.dev/lt/mcp/skelbiu](https://lietuva.dev/lt/mcp/skelbiu).
+
 ---
 
 ## What it can do
