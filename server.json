@@ -1,0 +1,23 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.lietuva-mcp/skelbiu",
+  "title": "Skelbiu.lt",
+  "description": "Search Skelbiu.lt, Lithuania's classifieds, by words and price, and read a listing.",
+  "websiteUrl": "https://lietuva.dev/mcp/skelbiu",
+  "repository": {
+    "url": "https://github.com/lietuva-mcp/skelbiu",
+    "source": "github"
+  },
+  "version": "0.1.2",
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "@lietuva-mcp/skelbiu",
+      "version": "0.1.2",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}
